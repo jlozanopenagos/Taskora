@@ -16,7 +16,6 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -63,7 +62,6 @@ public class Tarea {
     private String asignadoA;
 
     @NotNull(message = "Debes seleccionar una fecha de entrega.")
-    @FutureOrPresent(message = "La fecha de entrega no puede ser anterior a hoy.")
     @Column(name = "fecha_de_entrega", nullable = false)
     private LocalDate fechaDeEntrega;
 
