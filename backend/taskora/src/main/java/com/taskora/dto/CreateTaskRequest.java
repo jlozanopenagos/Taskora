@@ -28,6 +28,16 @@ public class CreateTaskRequest {
     @NotNull(message = "Debes seleccionar un estado válido.")
     private EstadoTarea estado = EstadoTarea.POR_HACER;
 
+    private Long tareaPadreId;
+
+    public Long getTareaPadreId() {
+        return tareaPadreId;
+    }
+
+    public void setTareaPadreId(Long tareaPadreId) {
+        this.tareaPadreId = tareaPadreId;
+    }
+
     public String getNombre() {
         return nombre;
     }

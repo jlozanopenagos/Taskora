@@ -26,6 +26,16 @@ public class UpdateTaskRequest {
     @NotNull(message = "Debes seleccionar un estado válido.")
     private EstadoTarea estado;
 
+    private Long tareaPadreId;
+
+    public Long getTareaPadreId() {
+        return tareaPadreId;
+    }
+
+    public void setTareaPadreId(Long tareaPadreId) {
+        this.tareaPadreId = tareaPadreId;
+    }
+
     public String getNombre() {
         return nombre;
     }
