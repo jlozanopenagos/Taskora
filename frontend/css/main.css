@@ -91,3 +91,12 @@ body {
 .btn-secondary:hover {
     background-color: #cbd5e1;
 }
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.hidden {
+    display: none !important;
+}

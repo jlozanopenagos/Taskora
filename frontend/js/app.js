@@ -127,5 +127,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    renderTasks();
+    if (typeof initAuth === 'function') {
+        initAuth({
+            api: typeof window !== 'undefined' ? window.taskoraApi : undefined,
+            onAuthenticated: (user) => {
+                if (typeof window !== 'undefined') {
+                    window.currentUser = user;
+                }
+                renderTasks();
+            },
+            onLoggedOut: () => {
+                if (typeof window !== 'undefined') {
+                    window.currentUser = null;
+                }
+            }
+        });
+    } else {
+        renderTasks();
+    }
 });
