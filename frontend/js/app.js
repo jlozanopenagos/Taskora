@@ -1,4 +1,4 @@
-const taskManager = new TaskManager();
+const taskManager = new TaskManager(typeof taskoraApi !== 'undefined' ? taskoraApi : null);
 
 if (typeof window !== 'undefined') {
     window.taskManager = taskManager;
@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tasksContainer = document.getElementById('tasks-container');
     const emptyState = document.getElementById('empty-state');
     const tasksCount = document.getElementById('tasks-count');
+    const submitButton = document.getElementById('btn-submit-task');
 
     const nameInput = document.getElementById('task-name');
     const descInput = document.getElementById('task-description');
@@ -16,15 +17,60 @@ document.addEventListener('DOMContentLoaded', () => {
     const dueDateInput = document.getElementById('task-due-date');
     const statusInput = document.getElementById('task-status');
 
+    const filterSearchInput = document.getElementById('filter-search');
+    const filterStatusSelect = document.getElementById('filter-status');
+    const clearFiltersBtn = document.getElementById('btn-clear-filters');
+    const boardAlert = document.getElementById('board-alert');
+    const boardAlertMessage = document.getElementById('board-alert-message');
+    const retryTasksBtn = document.getElementById('btn-retry-tasks');
+    const toastContainer = document.getElementById('toast-container');
+
+    let authController = null;
+    let taskModal = null;
+    let searchDebounceTimer = null;
+
     function setMinDueDate() {
         if (dueDateInput && typeof getTodayString === 'function') {
             dueDateInput.min = getTodayString();
         }
+        const subtaskDueInput = document.getElementById('subtask-due-date');
+        if (subtaskDueInput && typeof getTodayString === 'function') {
+            subtaskDueInput.min = getTodayString();
+        }
     }
 
-    // Inicializar límite de fecha mínima (hoy) y cargar tareas persistidas
-    setMinDueDate();
-    taskManager.load();
+    function showToast(message, type = 'info') {
+        if (!toastContainer || !message) return;
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 4000);
+    }
+
+    function showBoardError(message) {
+        if (!boardAlert || !boardAlertMessage) return;
+        boardAlertMessage.textContent = message || 'No se pudieron cargar las tareas.';
+        boardAlert.classList.remove('hidden');
+    }
+
+    function clearBoardError() {
+        if (!boardAlert || !boardAlertMessage) return;
+        boardAlertMessage.textContent = '';
+        boardAlert.classList.add('hidden');
+    }
+
+    function handleUnauthorized() {
+        if (taskModal) taskModal.close();
+        if (authController && typeof authController.checkSession === 'function') {
+            authController.checkSession();
+        }
+    }
 
     function updateTasksView() {
         const allTasks = taskManager.getAllTasks();
@@ -46,9 +92,41 @@ document.addEventListener('DOMContentLoaded', () => {
         updateTasksView();
     }
 
+    async function refreshTasks() {
+        const filters = {
+            estado: filterStatusSelect ? filterStatusSelect.value : '',
+            search: filterSearchInput ? filterSearchInput.value.trim() : ''
+        };
+
+        try {
+            await taskManager.load(filters);
+            clearBoardError();
+            renderTasks();
+        } catch (error) {
+            if (error && error.status === 401) {
+                handleUnauthorized();
+                return;
+            }
+            const msg = (error && error.message) || 'No se pudieron cargar las tareas.';
+            showBoardError(msg);
+            showToast(msg, 'error');
+        }
+    }
+
+    setMinDueDate();
+
+    if (typeof initTaskModal === 'function') {
+        taskModal = initTaskModal({
+            api: typeof window !== 'undefined' ? window.taskoraApi : undefined,
+            taskManager,
+            onTaskChanged: refreshTasks,
+            onNotify: showToast,
+            onUnauthorized: handleUnauthorized
+        });
+    }
+
     if (taskForm) {
-        // Enviar formulario y registrar la tarea
-        taskForm.addEventListener('submit', (event) => {
+        taskForm.addEventListener('submit', async (event) => {
             event.preventDefault();
 
             if (!validateTaskForm()) {
@@ -63,14 +141,40 @@ document.addEventListener('DOMContentLoaded', () => {
                 estado: statusInput.value
             };
 
-            taskManager.addTask(taskData);
-            renderTasks();
+            if (submitButton) submitButton.disabled = true;
 
-            taskForm.reset();
-            clearTaskFormErrors();
+            try {
+                await taskManager.addTask(taskData);
+                renderTasks();
+                taskForm.reset();
+                clearTaskFormErrors();
+                clearBoardError();
+                showToast('Tarea creada correctamente.', 'success');
+            } catch (error) {
+                if (error && error.status === 401) {
+                    handleUnauthorized();
+                    return;
+                }
+                if (error && error.fieldErrors && typeof renderFieldValidation === 'function') {
+                    const fieldMap = {
+                        nombre: 'task-name',
+                        descripcion: 'task-description',
+                        asignadoA: 'task-assignee',
+                        fechaDeEntrega: 'task-due-date',
+                        estado: 'task-status'
+                    };
+                    Object.entries(error.fieldErrors).forEach(([field, msg]) => {
+                        if (fieldMap[field]) {
+                            renderFieldValidation(fieldMap[field], msg);
+                        }
+                    });
+                }
+                showToast((error && error.message) || 'No se pudo crear la tarea.', 'error');
+            } finally {
+                if (submitButton) submitButton.disabled = false;
+            }
         });
 
-        // Limpiar errores visuales y restaurar fecha mínima al resetear el formulario
         taskForm.addEventListener('reset', () => {
             setTimeout(() => {
                 clearTaskFormErrors();
@@ -78,7 +182,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 0);
         });
 
-        // Limpiar el mensaje de error del campo que se está editando
         [nameInput, descInput, assigneeInput, dueDateInput, statusInput].forEach((input) => {
             if (input) {
                 const clearError = () => {
@@ -93,56 +196,109 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Delegación de eventos para acciones en la lista de tareas
     if (tasksContainer) {
-        tasksContainer.addEventListener('click', (event) => {
-            // Verificar si el clic fue en el botón de completar tarea
-            const doneButton = event.target.closest('.done-button');
-            if (doneButton && !doneButton.disabled) {
-                // Usar recorrido del DOM para encontrar el elemento contenedor de la tarea
-                const taskElement = doneButton.closest('.task-card') || doneButton.parentElement;
+        tasksContainer.addEventListener('click', async (event) => {
+            const manageButton = event.target.closest('.btn-manage');
+            if (manageButton) {
+                const taskElement = manageButton.closest('.task-card') || manageButton.parentElement;
                 if (!taskElement) return;
-
-                // Obtener el id desde el atributo de datos y convertirlo a Number
-                const taskId = Number(taskElement.dataset.taskId);
-
-                // Actualizar el estado de la tarea a HECHO (persiste y actualiza)
-                const updated = taskManager.updateTask(taskId, 'HECHO');
-                if (updated) {
-                    renderTasks();
+                const task = taskManager.getTaskById(taskElement.dataset.taskId);
+                if (task && taskModal) {
+                    taskModal.open(task);
                 }
                 return;
             }
 
-            // Verificar si el clic fue en el botón de eliminar tarea
+            const doneButton = event.target.closest('.done-button');
+            if (doneButton && !doneButton.disabled) {
+                const taskElement = doneButton.closest('.task-card') || doneButton.parentElement;
+                if (!taskElement) return;
+                const taskId = Number(taskElement.dataset.taskId);
+
+                doneButton.disabled = true;
+                try {
+                    const updated = await taskManager.updateTask(taskId, 'HECHO');
+                    if (updated) {
+                        renderTasks();
+                        showToast('Tarea marcada como hecha.', 'success');
+                    }
+                } catch (error) {
+                    if (error && error.status === 401) {
+                        handleUnauthorized();
+                        return;
+                    }
+                    doneButton.disabled = false;
+                    showToast((error && error.message) || 'No se pudo actualizar el estado.', 'error');
+                }
+                return;
+            }
+
             const deleteButton = event.target.closest('.btn-delete');
-            if (deleteButton) {
+            if (deleteButton && !deleteButton.disabled) {
                 const taskElement = deleteButton.closest('.task-card') || deleteButton.parentElement;
                 if (!taskElement) return;
-
                 const taskId = Number(taskElement.dataset.taskId);
-                taskManager.deleteTask(taskId);
-                renderTasks();
+
+                deleteButton.disabled = true;
+                try {
+                    await taskManager.deleteTask(taskId);
+                    renderTasks();
+                    showToast('Tarea eliminada.', 'success');
+                } catch (error) {
+                    if (error && error.status === 401) {
+                        handleUnauthorized();
+                        return;
+                    }
+                    deleteButton.disabled = false;
+                    showToast((error && error.message) || 'No se pudo eliminar la tarea.', 'error');
+                }
             }
         });
     }
 
+    if (filterStatusSelect) {
+        filterStatusSelect.addEventListener('change', refreshTasks);
+    }
+
+    if (filterSearchInput) {
+        filterSearchInput.addEventListener('input', () => {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(refreshTasks, 300);
+        });
+    }
+
+    if (clearFiltersBtn) {
+        clearFiltersBtn.addEventListener('click', () => {
+            if (filterSearchInput) filterSearchInput.value = '';
+            if (filterStatusSelect) filterStatusSelect.value = '';
+            refreshTasks();
+        });
+    }
+
+    if (retryTasksBtn) {
+        retryTasksBtn.addEventListener('click', refreshTasks);
+    }
+
     if (typeof initAuth === 'function') {
-        initAuth({
+        authController = initAuth({
             api: typeof window !== 'undefined' ? window.taskoraApi : undefined,
             onAuthenticated: (user) => {
                 if (typeof window !== 'undefined') {
                     window.currentUser = user;
                 }
-                renderTasks();
+                refreshTasks();
             },
             onLoggedOut: () => {
                 if (typeof window !== 'undefined') {
                     window.currentUser = null;
                 }
+                taskManager.clear();
+                renderTasks();
+                clearBoardError();
+                if (taskModal) taskModal.close();
             }
         });
     } else {
-        renderTasks();
+        refreshTasks();
     }
 });

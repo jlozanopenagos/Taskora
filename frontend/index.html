@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/components/task-card.css">
     <link rel="stylesheet" href="css/components/footer.css">
     <link rel="stylesheet" href="css/components/auth.css">
+    <link rel="stylesheet" href="css/components/modal.css">
 </head>
 
 <body>
@@ -161,6 +162,23 @@
                     <span id="tasks-count" class="tasks-count-badge">0 tareas</span>
                 </div>
 
+                <div class="tasks-filters">
+                    <input type="search" id="filter-search" placeholder="Buscar tarea por nombre..." autocomplete="off" />
+                    <select id="filter-status" aria-label="Filtrar por estado">
+                        <option value="">Todos los estados</option>
+                        <option value="POR HACER">POR HACER</option>
+                        <option value="EN PROCESO">EN PROCESO</option>
+                        <option value="REVISIÓN">REVISIÓN</option>
+                        <option value="HECHO">HECHO</option>
+                    </select>
+                    <button type="button" id="btn-clear-filters" class="btn btn-secondary">Limpiar</button>
+                </div>
+
+                <div id="board-alert" class="board-alert hidden" role="alert">
+                    <span id="board-alert-message"></span>
+                    <button type="button" id="btn-retry-tasks" class="btn btn-secondary">Reintentar</button>
+                </div>
+
                 <div id="empty-state" class="empty-state">
                     <p>No tienes tareas creadas aún. Llena el formulario para agregar una.</p>
                 </div>
@@ -170,16 +188,160 @@
         </div>
     </main>
 
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <div id="task-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-task-title">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h2 id="modal-task-title" class="modal-title">Gestionar tarea</h2>
+                <button type="button" id="btn-close-modal" class="modal-close" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="modal-tabs" role="tablist">
+                <button type="button" id="modal-tab-edit" class="modal-tab active" role="tab" aria-selected="true">Editar</button>
+                <button type="button" id="modal-tab-subtasks" class="modal-tab" role="tab" aria-selected="false">Subtareas</button>
+                <button type="button" id="modal-tab-collaborators" class="modal-tab" role="tab" aria-selected="false">Colaboradores</button>
+                <button type="button" id="modal-tab-phases" class="modal-tab" role="tab" aria-selected="false">Fases</button>
+            </div>
+
+            <div class="modal-body">
+                <div id="modal-alert" class="modal-alert hidden" role="alert"></div>
+
+                <div id="modal-panel-edit">
+                    <form id="modal-edit-form" class="task-form" novalidate>
+                        <div class="form-group">
+                            <label for="modal-edit-name">Nombre *</label>
+                            <input type="text" id="modal-edit-name" name="nombre" autocomplete="off" />
+                            <span class="error-message" id="error-modal-edit-name"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="modal-edit-description">Descripción *</label>
+                            <textarea id="modal-edit-description" name="descripcion" rows="3"></textarea>
+                            <span class="error-message" id="error-modal-edit-description"></span>
+                        </div>
+                        <div class="modal-form-grid">
+                            <div class="form-group">
+                                <label for="modal-edit-assignee">Asignado a *</label>
+                                <input type="text" id="modal-edit-assignee" name="asignadoA" autocomplete="off" />
+                                <span class="error-message" id="error-modal-edit-assignee"></span>
+                            </div>
+                            <div class="form-group">
+                                <label for="modal-edit-due-date">Fecha de entrega *</label>
+                                <input type="date" id="modal-edit-due-date" name="fechaDeEntrega" />
+                                <span class="error-message" id="error-modal-edit-due-date"></span>
+                            </div>
+                            <div class="form-group">
+                                <label for="modal-edit-status">Estado *</label>
+                                <select id="modal-edit-status" name="estado">
+                                    <option value="POR HACER">POR HACER</option>
+                                    <option value="EN PROCESO">EN PROCESO</option>
+                                    <option value="REVISIÓN">REVISIÓN</option>
+                                    <option value="HECHO">HECHO</option>
+                                </select>
+                                <span class="error-message" id="error-modal-edit-status"></span>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" id="btn-modal-edit-save" class="btn btn-primary">Guardar cambios</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="modal-panel-subtasks" class="hidden">
+                    <div id="modal-subtasks-list" class="modal-section-list"></div>
+                    <form id="modal-subtask-form" class="task-form" novalidate>
+                        <h3 class="modal-subtitle">Nueva subtarea</h3>
+                        <div class="modal-form-grid">
+                            <div class="form-group">
+                                <label for="subtask-name">Nombre *</label>
+                                <input type="text" id="subtask-name" placeholder="Mínimo 9 caracteres" autocomplete="off" />
+                            </div>
+                            <div class="form-group">
+                                <label for="subtask-assignee">Asignado a *</label>
+                                <input type="text" id="subtask-assignee" placeholder="Mínimo 9 caracteres" autocomplete="off" />
+                            </div>
+                            <div class="form-group">
+                                <label for="subtask-due-date">Entrega *</label>
+                                <input type="date" id="subtask-due-date" />
+                            </div>
+                            <div class="form-group">
+                                <label for="subtask-status">Estado *</label>
+                                <select id="subtask-status">
+                                    <option value="POR HACER">POR HACER</option>
+                                    <option value="EN PROCESO">EN PROCESO</option>
+                                    <option value="REVISIÓN">REVISIÓN</option>
+                                    <option value="HECHO">HECHO</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="subtask-description">Descripción *</label>
+                            <textarea id="subtask-description" rows="2" placeholder="Mínimo 16 caracteres"></textarea>
+                        </div>
+                        <button type="submit" id="btn-subtask-add" class="btn btn-primary">Agregar subtarea</button>
+                    </form>
+                </div>
+
+                <div id="modal-panel-collaborators" class="hidden">
+                    <div id="modal-collaborators-list" class="modal-section-list"></div>
+                    <form id="modal-collaborator-form" class="modal-inline-form" novalidate>
+                        <div class="form-group" style="flex: 1; min-width: 220px;">
+                            <label for="collaborator-email">Agregar colaborador por correo</label>
+                            <input type="email" id="collaborator-email" list="collaborator-suggestions" placeholder="colaborador@correo.com" autocomplete="off" />
+                            <datalist id="collaborator-suggestions"></datalist>
+                        </div>
+                        <button type="submit" id="btn-collaborator-add" class="btn btn-primary">Agregar</button>
+                    </form>
+                </div>
+
+                <div id="modal-panel-phases" class="hidden">
+                    <div id="modal-phases-list" class="modal-section-list"></div>
+                    <form id="modal-phase-form" class="task-form" novalidate>
+                        <h3 class="modal-subtitle">Nueva fase</h3>
+                        <div class="modal-form-grid">
+                            <div class="form-group">
+                                <label for="phase-number">Número (opcional)</label>
+                                <input type="number" id="phase-number" min="1" max="25" placeholder="Auto (1-25)" />
+                            </div>
+                            <div class="form-group">
+                                <label for="phase-name">Nombre *</label>
+                                <input type="text" id="phase-name" placeholder="Nombre de la fase" autocomplete="off" />
+                            </div>
+                            <div class="form-group">
+                                <label for="phase-due-date">Fecha límite</label>
+                                <input type="date" id="phase-due-date" />
+                            </div>
+                            <div class="form-group">
+                                <label for="phase-status">Estado</label>
+                                <select id="phase-status">
+                                    <option value="POR HACER">POR HACER</option>
+                                    <option value="EN PROCESO">EN PROCESO</option>
+                                    <option value="REVISIÓN">REVISIÓN</option>
+                                    <option value="HECHO">HECHO</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="phase-description">Descripción</label>
+                            <textarea id="phase-description" rows="2" placeholder="Detalles opcionales de la fase"></textarea>
+                        </div>
+                        <button type="submit" id="btn-phase-add" class="btn btn-primary">Agregar fase</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <footer class="app-footer">
         <p>Taskora &copy; 2026 - Gestión y planificación de tareas personales</p>
     </footer>
 
-    <script src="js/storage/taskStorage.js"></script>
+    <script src="js/services/api.js"></script>
     <script src="js/TaskManager.js"></script>
     <script src="js/components/task-form.js"></script>
     <script src="js/components/task-card.js"></script>
-    <script src="js/services/api.js"></script>
     <script src="js/components/auth.js"></script>
+    <script src="js/components/modal.js"></script>
     <script src="js/app.js"></script>
 </body>
 

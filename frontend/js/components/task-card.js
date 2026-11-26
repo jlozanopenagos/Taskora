@@ -56,9 +56,39 @@ function createCardDetails(assignee, dueDate) {
     return details;
 }
 
-function createCardActions(taskId, isDone) {
+function createCardMeta(task) {
+    const meta = document.createElement('div');
+    meta.className = 'task-card-meta';
+
+    const pills = [
+        `Subtareas: ${task.subtareasCount ?? 0}`,
+        `Equipo: ${task.colaboradoresCount ?? 0}`,
+        `Fases: ${task.fasesCount ?? 0}`
+    ];
+
+    if (task.tareaPadreId) {
+        pills.unshift(`Subtarea #${task.tareaPadreId}`);
+    }
+
+    pills.forEach((text) => {
+        const pill = document.createElement('span');
+        pill.className = 'meta-pill';
+        pill.textContent = text;
+        meta.appendChild(pill);
+    });
+
+    return meta;
+}
+
+function createCardActions(taskId, isDone, isOwner = true) {
     const actions = document.createElement('div');
     actions.className = 'task-card-actions';
+
+    const manageButton = document.createElement('button');
+    manageButton.type = 'button';
+    manageButton.className = 'btn btn-manage';
+    manageButton.setAttribute('data-task-id', taskId);
+    manageButton.textContent = 'Gestionar';
 
     const doneButton = document.createElement('button');
     doneButton.type = 'button';
@@ -78,7 +108,12 @@ function createCardActions(taskId, isDone) {
     deleteButton.setAttribute('data-task-id', taskId);
     deleteButton.textContent = 'Eliminar';
 
-    actions.append(doneButton, deleteButton);
+    if (isOwner === false) {
+        deleteButton.disabled = true;
+        deleteButton.title = 'Solo el propietario puede eliminar esta tarea';
+    }
+
+    actions.append(manageButton, doneButton, deleteButton);
     return actions;
 }
 
@@ -88,6 +123,7 @@ function createTaskCard(task) {
     card.setAttribute('data-task-id', task.id);
 
     const isDone = task.estado === 'HECHO';
+    const isOwner = task.esPropietario !== false;
 
     const header = createCardHeader(task.nombre, task.estado);
 
@@ -95,10 +131,11 @@ function createTaskCard(task) {
     description.className = 'task-card-description';
     description.textContent = task.descripcion || '';
 
+    const meta = createCardMeta(task);
     const details = createCardDetails(task.asignadoA, task.fechaDeEntrega);
-    const actions = createCardActions(task.id, isDone);
+    const actions = createCardActions(task.id, isDone, isOwner);
 
-    card.append(header, description, details, actions);
+    card.append(header, description, meta, details, actions);
     return card;
 }
 
@@ -109,6 +146,7 @@ if (typeof module !== 'undefined' && module.exports) {
         createDetailItem,
         createCardHeader,
         createCardDetails,
+        createCardMeta,
         createCardActions
     };
 }
@@ -118,5 +156,6 @@ if (typeof window !== 'undefined') {
     window.createDetailItem = createDetailItem;
     window.createCardHeader = createCardHeader;
     window.createCardDetails = createCardDetails;
+    window.createCardMeta = createCardMeta;
     window.createCardActions = createCardActions;
 }
