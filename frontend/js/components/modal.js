@@ -1,3 +1,72 @@
+const MAX_USUARIOS_POR_TAREA = 10;
+const VALID_TASK_STATES = ['POR HACER', 'EN PROCESO', 'REVISIÓN', 'HECHO'];
+
+function getCurrentDateString() {
+    if (typeof getTodayString === 'function') {
+        return getTodayString();
+    }
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function validateSubtaskForm(values = {}) {
+    const errors = {};
+    const nombre = (values.nombre || '').trim();
+    const descripcion = (values.descripcion || '').trim();
+    const asignadoA = (values.asignadoA || '').trim();
+    const fechaDeEntrega = (values.fechaDeEntrega || '').trim();
+    const estado = (values.estado || '').trim();
+
+    if (!nombre) {
+        errors.nombre = 'El nombre no puede estar en blanco.';
+    } else if (nombre.length <= 8 || nombre.length > 150) {
+        errors.nombre = 'El nombre debe tener entre 9 y 150 caracteres.';
+    }
+
+    if (!descripcion) {
+        errors.descripcion = 'La descripción no puede estar en blanco.';
+    } else if (descripcion.length <= 15) {
+        errors.descripcion = 'La descripción debe tener más de 15 caracteres.';
+    }
+
+    if (!asignadoA) {
+        errors.asignadoA = 'El asignado a no puede estar en blanco.';
+    } else if (asignadoA.length <= 8 || asignadoA.length > 100) {
+        errors.asignadoA = 'El asignado a debe tener entre 9 y 100 caracteres.';
+    }
+
+    if (!fechaDeEntrega) {
+        errors.fechaDeEntrega = 'Debes seleccionar una fecha de entrega.';
+    } else if (fechaDeEntrega < getCurrentDateString()) {
+        errors.fechaDeEntrega = 'La fecha de entrega no puede ser anterior a hoy.';
+    }
+
+    if (!estado || !VALID_TASK_STATES.includes(estado)) {
+        errors.estado = 'Debes seleccionar un estado válido.';
+    }
+
+    return {
+        isValid: Object.keys(errors).length === 0,
+        errors
+    };
+}
+
+function getCollaboratorTabState(collaborators = [], isOwner = true) {
+    const count = Array.isArray(collaborators) ? collaborators.length : 0;
+    const isFull = count >= MAX_USUARIOS_POR_TAREA;
+    const canManage = isOwner !== false;
+    return {
+        count,
+        max: MAX_USUARIOS_POR_TAREA,
+        isFull,
+        canManage,
+        canAdd: canManage && !isFull
+    };
+}
+
 function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthorized } = {}) {
     const client = api || (typeof window !== 'undefined' ? window.taskoraApi : null);
     if (typeof document === 'undefined' || !client) {
@@ -36,9 +105,19 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
 
     const subtasksList = document.getElementById('modal-subtasks-list');
     const subtaskForm = document.getElementById('modal-subtask-form');
+    const subtaskFields = {
+        nombre: 'subtask-name',
+        descripcion: 'subtask-description',
+        asignadoA: 'subtask-assignee',
+        fechaDeEntrega: 'subtask-due-date',
+        estado: 'subtask-status'
+    };
     const collaboratorsList = document.getElementById('modal-collaborators-list');
+    const collaboratorsQuotaBar = document.getElementById('collaborators-quota-bar');
+    const collaboratorsReadonlyNotice = document.getElementById('collaborators-readonly-notice');
     const collaboratorForm = document.getElementById('modal-collaborator-form');
     const collaboratorEmailInput = document.getElementById('collaborator-email');
+    const collaboratorAddBtn = document.getElementById('btn-collaborator-add');
     const collaboratorSuggestions = document.getElementById('collaborator-suggestions');
     const phasesList = document.getElementById('modal-phases-list');
     const phaseForm = document.getElementById('modal-phase-form');
@@ -68,6 +147,10 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
 
     function clearEditErrors() {
         Object.values(editFields).forEach((id) => setFieldError(id, undefined));
+    }
+
+    function clearSubtaskErrors() {
+        Object.values(subtaskFields).forEach((id) => setFieldError(id, undefined));
     }
 
     function handleApiError(error, fieldMap = null) {
@@ -160,6 +243,15 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                 const actions = document.createElement('div');
                 actions.className = 'modal-item-actions';
 
+                const openBtn = document.createElement('button');
+                openBtn.type = 'button';
+                openBtn.className = 'btn btn-secondary btn-xs';
+                openBtn.textContent = 'Abrir';
+                openBtn.addEventListener('click', () => {
+                    open(sub, 'edit');
+                });
+                actions.appendChild(openBtn);
+
                 if (sub.estado !== 'HECHO') {
                     const doneBtn = document.createElement('button');
                     doneBtn.type = 'button';
@@ -209,15 +301,70 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
         }
     }
 
+    function renderCollaboratorsQuota(state) {
+        if (!collaboratorsQuotaBar) return;
+        collaboratorsQuotaBar.replaceChildren();
+
+        const label = document.createElement('span');
+        label.textContent = `Equipo de la tarea (máximo ${state.max})`;
+
+        const pill = document.createElement('span');
+        pill.className = state.isFull ? 'quota-pill quota-full' : 'quota-pill';
+        pill.textContent = state.isFull
+            ? `${state.count} / ${state.max} (Límite alcanzado)`
+            : `${state.count} / ${state.max} colaboradores`;
+
+        collaboratorsQuotaBar.append(label, pill);
+    }
+
+    async function loadCollaboratorSuggestions(query = '') {
+        if (!collaboratorSuggestions) return;
+        try {
+            const users = await client.searchUsers(query);
+            collaboratorSuggestions.replaceChildren();
+            (users || []).forEach((user) => {
+                const opt = document.createElement('option');
+                opt.value = user.email;
+                opt.label = `${user.nombre} — ${user.email}`;
+                opt.textContent = `${user.nombre} — ${user.email}`;
+                collaboratorSuggestions.appendChild(opt);
+            });
+        } catch (ignored) {
+            // Sugerencias opcionales
+        }
+    }
+
     async function loadCollaborators() {
         if (!collaboratorsList || !currentTask) return;
         collaboratorsList.replaceChildren();
-        if (collaboratorForm) {
-            collaboratorForm.classList.toggle('hidden', currentTask.esPropietario === false);
-        }
         try {
             const collaborators = await client.getCollaborators(currentTask.id);
             currentCollaborators = Array.isArray(collaborators) ? collaborators : [];
+
+            const state = getCollaboratorTabState(
+                currentCollaborators,
+                currentTask.esPropietario !== false
+            );
+            renderCollaboratorsQuota(state);
+
+            if (collaboratorsReadonlyNotice) {
+                collaboratorsReadonlyNotice.classList.toggle('hidden', state.canManage);
+            }
+            if (collaboratorForm) {
+                collaboratorForm.classList.toggle('hidden', !state.canManage);
+            }
+            if (collaboratorEmailInput) {
+                collaboratorEmailInput.disabled = !state.canAdd;
+                collaboratorEmailInput.placeholder = state.isFull
+                    ? 'Límite de 10 colaboradores alcanzado'
+                    : 'colaborador@correo.com';
+            }
+            if (collaboratorAddBtn) {
+                collaboratorAddBtn.disabled = !state.canAdd;
+            }
+            if (state.canAdd) {
+                loadCollaboratorSuggestions('');
+            }
 
             if (currentCollaborators.length === 0) {
                 const empty = document.createElement('p');
@@ -536,10 +683,19 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
     }
 
     if (subtaskForm) {
+        Object.values(subtaskFields).forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', () => setFieldError(id, undefined));
+                el.addEventListener('change', () => setFieldError(id, undefined));
+            }
+        });
+
         subtaskForm.addEventListener('submit', async (event) => {
             event.preventDefault();
             if (!currentTask) return;
             showModalAlert('');
+            clearSubtaskErrors();
 
             const payload = {
                 nombre: (document.getElementById('subtask-name')?.value || '').trim(),
@@ -550,17 +706,26 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                 tareaPadreId: currentTask.id
             };
 
+            const validation = validateSubtaskForm(payload);
+            Object.entries(subtaskFields).forEach(([key, inputId]) => {
+                setFieldError(inputId, validation.errors[key]);
+            });
+            if (!validation.isValid) {
+                return;
+            }
+
             const addBtn = document.getElementById('btn-subtask-add');
             if (addBtn) addBtn.disabled = true;
 
             try {
                 await client.createTask(payload);
                 subtaskForm.reset();
+                clearSubtaskErrors();
                 notifySuccess('Subtarea creada.');
                 await loadSubtasks();
                 if (typeof onTaskChanged === 'function') await onTaskChanged();
             } catch (err) {
-                handleApiError(err);
+                handleApiError(err, subtaskFields);
             } finally {
                 if (addBtn) addBtn.disabled = false;
             }
@@ -571,20 +736,8 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
         collaboratorEmailInput.addEventListener('input', () => {
             clearTimeout(userSearchTimer);
             const query = collaboratorEmailInput.value.trim();
-            if (query.length < 2) return;
-            userSearchTimer = setTimeout(async () => {
-                try {
-                    const users = await client.searchUsers(query);
-                    collaboratorSuggestions.replaceChildren();
-                    (users || []).forEach((user) => {
-                        const opt = document.createElement('option');
-                        opt.value = user.email;
-                        opt.label = `${user.nombre} (${user.email})`;
-                        collaboratorSuggestions.appendChild(opt);
-                    });
-                } catch (ignored) {
-                    // Sugerencias opcionales
-                }
+            userSearchTimer = setTimeout(() => {
+                loadCollaboratorSuggestions(query);
             }, 250);
         });
     }
@@ -595,14 +748,26 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
             if (!currentTask) return;
             showModalAlert('');
 
+            const state = getCollaboratorTabState(
+                currentCollaborators,
+                currentTask.esPropietario !== false
+            );
+            if (!state.canManage) {
+                showModalAlert('Solo el propietario de la tarea puede agregar colaboradores.');
+                return;
+            }
+            if (state.isFull) {
+                showModalAlert(`Una tarea no puede tener más de ${MAX_USUARIOS_POR_TAREA} usuarios asignados.`);
+                return;
+            }
+
             const email = (collaboratorEmailInput?.value || '').trim();
             if (!email) {
                 showModalAlert('Ingresa el correo electrónico del colaborador.');
                 return;
             }
 
-            const addBtn = document.getElementById('btn-collaborator-add');
-            if (addBtn) addBtn.disabled = true;
+            if (collaboratorAddBtn) collaboratorAddBtn.disabled = true;
 
             try {
                 await client.addCollaborator(currentTask.id, { email });
@@ -613,7 +778,7 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
             } catch (err) {
                 handleApiError(err);
             } finally {
-                if (addBtn) addBtn.disabled = false;
+                await loadCollaborators();
             }
         });
     }
@@ -658,8 +823,16 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { initTaskModal };
+    module.exports = {
+        initTaskModal,
+        validateSubtaskForm,
+        getCollaboratorTabState,
+        MAX_USUARIOS_POR_TAREA
+    };
 }
 if (typeof window !== 'undefined') {
     window.initTaskModal = initTaskModal;
+    window.validateSubtaskForm = validateSubtaskForm;
+    window.getCollaboratorTabState = getCollaboratorTabState;
+    window.MAX_USUARIOS_POR_TAREA = MAX_USUARIOS_POR_TAREA;
 }

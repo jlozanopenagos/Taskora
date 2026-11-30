@@ -208,3 +208,36 @@
     padding: 0.3rem 0.65rem;
     font-size: 0.8rem;
 }
+
+.modal-quota-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.quota-pill {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background-color: #f1f5f9;
+    color: var(--text-primary);
+}
+
+.quota-pill.quota-full {
+    background-color: #fef2f2;
+    color: var(--danger-color);
+    border: 1px solid #fecaca;
+}
+
+.modal-info-banner {
+    padding: 0.65rem 0.85rem;
+    font-size: 0.85rem;
+    color: #1e40af;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: var(--radius-sm);
+}
