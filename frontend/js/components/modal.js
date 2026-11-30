@@ -1,3 +1,4 @@
+// Límites de dominio sincronizados con TareaService en el backend
 const MAX_USUARIOS_POR_TAREA = 10;
 const MAX_FASES_POR_TAREA = 25;
 const VALID_TASK_STATES = ['POR HACER', 'EN PROCESO', 'REVISIÓN', 'HECHO'];
@@ -977,6 +978,7 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
 
             try {
                 if (editingPhaseId !== null) {
+                    // Reutiliza #modal-phase-form para guardar cambios vía PUT cuando hay fase en edición
                     await client.updatePhase(currentTask.id, editingPhaseId, payload);
                     notifySuccess('Fase actualizada.');
                 } else {

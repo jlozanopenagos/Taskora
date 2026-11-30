@@ -70,6 +70,7 @@ public class JwtService {
 
     private SecretKey deriveKey(String secret) {
         try {
+            // SHA-256 asegura 256 bits exactos para HMAC aunque jwt.secret sea corto en desarrollo
             byte[] hash = MessageDigest.getInstance("SHA-256")
                     .digest(secret.getBytes(StandardCharsets.UTF_8));
             return Keys.hmacShaKeyFor(hash);

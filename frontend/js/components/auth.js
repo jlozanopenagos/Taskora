@@ -264,6 +264,7 @@ function initAuth({ api, onAuthenticated, onLoggedOut } = {}) {
     }
 
     async function checkSession() {
+        // Valida la cookie HttpOnly al cargar la página para decidir entre login o tablero
         try {
             const user = await client.me();
             showAuthenticated(user);

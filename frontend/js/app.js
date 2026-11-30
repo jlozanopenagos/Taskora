@@ -71,6 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleUnauthorized() {
+        // Si la cookie expiró en medio de una acción, cierra el modal y vuelve a validar sesión
         if (taskModal) taskModal.close();
         if (authController && typeof authController.checkSession === 'function') {
             authController.checkSession();
@@ -224,6 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Delegación única para píldoras del modal, botón Gestionar, completar y eliminar
     if (tasksContainer) {
         tasksContainer.addEventListener('click', async (event) => {
             const pillButton = event.target.closest('.meta-pill-btn');

@@ -134,6 +134,7 @@ function createCardActions(taskId, isDone, isOwner = true) {
     deleteButton.setAttribute('data-task-id', taskId);
     deleteButton.textContent = 'Eliminar';
 
+    // El backend restringe DELETE a propietarios; se refleja en UI para evitar 403 innecesarios
     if (isOwner === false) {
         deleteButton.disabled = true;
         deleteButton.title = 'Solo el propietario puede eliminar esta tarea';

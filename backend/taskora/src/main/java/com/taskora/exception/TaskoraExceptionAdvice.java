@@ -14,6 +14,10 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+/**
+ * Traduce excepciones de validación, negocio y seguridad a un cuerpo JSON uniforme
+ * consumido directamente por el cliente fetch del frontend.
+ */
 @RestControllerAdvice
 public class TaskoraExceptionAdvice {
 

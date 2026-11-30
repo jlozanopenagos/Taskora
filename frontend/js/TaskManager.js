@@ -29,6 +29,7 @@ class TaskManager {
     }
 
     getVisibleTasks({ scope = 'all', showSubtasks = true } = {}) {
+        // Filtra en cliente por propiedad/jerarquía sobre las tareas ya filtradas por el backend
         return this.tasks.filter((task) => {
             if (scope === 'owned' && task.esPropietario === false) {
                 return false;
@@ -63,6 +64,7 @@ class TaskManager {
     }
 
     async addTask(taskData) {
+        // Solo actualiza la lista en memoria cuando el servidor confirma la creación en MySQL
         const created = await this.api.createTask(taskData);
         this.tasks = [created, ...this.tasks];
         return created;

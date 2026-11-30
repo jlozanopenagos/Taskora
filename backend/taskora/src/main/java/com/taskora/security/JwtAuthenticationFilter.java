@@ -60,6 +60,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private String resolveToken(HttpServletRequest request) {
+        // Prioriza cabecera Bearer (útil para Postman/cURL) y cae a cookie HttpOnly (navegador)
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String bearer = authHeader.substring(7).trim();

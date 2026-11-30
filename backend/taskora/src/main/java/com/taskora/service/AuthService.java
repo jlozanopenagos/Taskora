@@ -34,6 +34,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        // El correo se normaliza en minúsculas para evitar duplicados por capitalización
         String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
         if (usuarioRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new DuplicateResourceException("Ya existe una cuenta registrada con ese correo electrónico.");

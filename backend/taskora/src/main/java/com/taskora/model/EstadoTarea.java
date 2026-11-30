@@ -25,6 +25,7 @@ public enum EstadoTarea {
         if (texto == null) {
             return null;
         }
+        // Acepta tanto el texto legible ("POR HACER") como el nombre del enum ("POR_HACER")
         String normalizado = texto.trim();
         for (EstadoTarea estado : values()) {
             if (estado.valor.equalsIgnoreCase(normalizado) || estado.name().equalsIgnoreCase(normalizado)) {

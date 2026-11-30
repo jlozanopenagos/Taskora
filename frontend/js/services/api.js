@@ -30,6 +30,7 @@ function resolveDefaultApiBaseUrl(win = (typeof window !== 'undefined' ? window 
     if (win && win.TASKORA_API_URL) {
         return win.TASKORA_API_URL;
     }
+    // Iguala 127.0.0.1 vs localhost para que el navegador no bloquee la cookie SameSite=Lax
     if (win && win.location && win.location.hostname === '127.0.0.1') {
         return 'http://127.0.0.1:8080/api';
     }
@@ -53,6 +54,7 @@ function createApiClient(baseUrl) {
 
         let response;
         try {
+            // credentials: 'include' envía la cookie HttpOnly del JWT en cada petición
             response = await fetch(`${resolvedBaseUrl}${path}`, {
                 method: options.method || 'GET',
                 credentials: 'include',

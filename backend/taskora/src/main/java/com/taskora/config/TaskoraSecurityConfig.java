@@ -35,10 +35,12 @@ public class TaskoraSecurityConfig {
     @Bean
     public SecurityFilterChain taskoraFilterChain(HttpSecurity http) throws Exception {
         http
+            // API stateless con JWT: no usa sesiones HTTP de servidor
             .csrf(AbstractHttpConfigurer::disable)
             .cors(Customizer.withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex
+                // Respuestas JSON uniformes en lugar de redirecciones HTML de login
                 .authenticationEntryPoint((request, response, authException) ->
                     writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized", "No autorizado. Inicia sesión para continuar."))
                 .accessDeniedHandler((request, response, accessDeniedException) ->
@@ -66,6 +68,7 @@ public class TaskoraSecurityConfig {
     @Bean
     public CorsConfigurationSource taskoraCorsSource() {
         CorsConfiguration config = new CorsConfiguration();
+        // allowCredentials=true requiere orígenes explícitos o patrones (necesario para enviar cookies HttpOnly)
         config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*", "null"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));

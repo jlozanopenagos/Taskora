@@ -90,6 +90,7 @@ public class TareaService {
         }
 
         Tarea saved = tareaRepository.save(tarea);
+        // El creador siempre queda registrado en tarea_usuarios como PROPIETARIO
         tareaUsuarioRepository.save(new TareaUsuario(saved, creador, RolTarea.PROPIETARIO));
         return toTaskResponse(saved, usuarioId);
     }
@@ -190,6 +191,7 @@ public class TareaService {
             throw new ResourceNotFoundException("El usuario no es colaborador de esta tarea.");
         }
 
+        // Al quitar un colaborador de la tarea, se limpian sus asignaciones en fases de esa tarea
         faseUsuarioRepository.deleteByFaseTareaIdAndIdUsuarioId(tareaId, collaboratorUserId);
         tareaUsuarioRepository.deleteByIdTareaIdAndIdUsuarioId(tareaId, collaboratorUserId);
     }
@@ -331,6 +333,7 @@ public class TareaService {
     }
 
     private void validateNoSubtaskCycle(Long tareaId, Tarea padre) {
+        // Sube por la cadena de ancestros para impedir que una tarea quede como ancestro de sí misma
         Tarea cursor = padre;
         while (cursor != null) {
             if (tareaId.equals(cursor.getId())) {
@@ -364,6 +367,7 @@ public class TareaService {
             return requestedNumber;
         }
 
+        // Si el cliente omite numeroFase, asigna el primer hueco libre entre 1 y 25
         Set<Integer> usedNumbers = new HashSet<>();
         for (Fase existing : faseRepository.findByTareaIdOrderByNumeroFaseAsc(tareaId)) {
             usedNumbers.add(existing.getNumeroFase());

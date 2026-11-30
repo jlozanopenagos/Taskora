@@ -69,6 +69,7 @@ public class AuthController {
     }
 
     private ResponseCookie buildAuthCookie(String token, long maxAgeSeconds) {
+        // SameSite=Lax permite envío entre localhost:5500 y localhost:8080 (o 127.0.0.1) evitando acceso por JS
         return ResponseCookie.from(cookieName, token)
                 .httpOnly(true)
                 .path("/")

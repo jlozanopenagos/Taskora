@@ -31,6 +31,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * API REST protegida para tareas, subtareas, colaboradores y fases del usuario autenticado.
+ */
 @RestController
 @RequestMapping("/api/tasks")
 public class TareaController {
