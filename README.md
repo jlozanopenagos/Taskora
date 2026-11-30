@@ -53,6 +53,15 @@ Sirve la carpeta `frontend/` con un servidor local (por ejemplo Live Server en V
 
 > La configuración CORS del backend acepta orígenes `http://localhost:*` y `http://127.0.0.1:*` con credenciales (`credentials: 'include'`) para la cookie `HttpOnly`.
 
+### Usuarios de prueba (precargados automáticamente)
+
+Al iniciar el backend por primera vez se crean dos cuentas con tareas, subtareas, colaboradores y fases de ejemplo:
+
+| Usuario | Correo | Contraseña | Rol en demo |
+| :--- | :--- | :--- | :--- |
+| Julian Lozano | `julian@taskora.com` | `Taskora123*` | Propietario principal y colaborador |
+| Laura Gomez | `laura@taskora.com` | `Taskora123*` | Colaboradora y propietaria de tarea compartida |
+
 ## Endpoints principales de la API
 
 ### Autenticación y usuarios
