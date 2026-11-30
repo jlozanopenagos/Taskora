@@ -7,6 +7,11 @@
 .header-container {
     max-width: 1200px;
     margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
 }
 
 .app-title {
@@ -19,4 +24,39 @@
 .app-tagline {
     font-size: 0.95rem;
     color: var(--text-secondary);
+}
+
+.user-session-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.user-info {
+    display: flex;
+    flex-direction: column;
+    text-align: right;
+}
+
+.user-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.user-email {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+.btn-logout {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.85rem;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+.btn-logout:hover {
+    background-color: #f1f5f9;
 }
