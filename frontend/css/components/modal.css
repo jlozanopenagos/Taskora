@@ -241,3 +241,21 @@
     border: 1px solid #bfdbfe;
     border-radius: var(--radius-sm);
 }
+
+.phase-progress-pill {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background-color: #eef2ff;
+    color: #3730a3;
+    margin-left: 0.45rem;
+}
+
+.assignee-chip.assignee-self {
+    border-color: var(--primary-color);
+    background-color: #eff6ff;
+    color: #1e40af;
+    font-weight: 600;
+}

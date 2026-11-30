@@ -315,21 +315,25 @@
                 </div>
 
                 <div id="modal-panel-phases" class="hidden">
+                    <div id="phases-quota-bar" class="modal-quota-bar"></div>
                     <div id="modal-phases-list" class="modal-section-list"></div>
                     <form id="modal-phase-form" class="task-form" novalidate>
-                        <h3 class="modal-subtitle">Nueva fase</h3>
+                        <h3 id="phase-form-title" class="modal-subtitle">Nueva fase</h3>
                         <div class="modal-form-grid">
                             <div class="form-group">
                                 <label for="phase-number">Número (opcional)</label>
                                 <input type="number" id="phase-number" min="1" max="25" placeholder="Auto (1-25)" />
+                                <span class="error-message" id="error-phase-number"></span>
                             </div>
                             <div class="form-group">
                                 <label for="phase-name">Nombre *</label>
                                 <input type="text" id="phase-name" placeholder="Nombre de la fase" autocomplete="off" />
+                                <span class="error-message" id="error-phase-name"></span>
                             </div>
                             <div class="form-group">
                                 <label for="phase-due-date">Fecha límite</label>
                                 <input type="date" id="phase-due-date" />
+                                <span class="error-message" id="error-phase-due-date"></span>
                             </div>
                             <div class="form-group">
                                 <label for="phase-status">Estado</label>
@@ -339,13 +343,18 @@
                                     <option value="REVISIÓN">REVISIÓN</option>
                                     <option value="HECHO">HECHO</option>
                                 </select>
+                                <span class="error-message" id="error-phase-status"></span>
                             </div>
                         </div>
                         <div class="form-group">
                             <label for="phase-description">Descripción</label>
                             <textarea id="phase-description" rows="2" placeholder="Detalles opcionales de la fase"></textarea>
+                            <span class="error-message" id="error-phase-description"></span>
                         </div>
-                        <button type="submit" id="btn-phase-add" class="btn btn-primary">Agregar fase</button>
+                        <div class="form-actions">
+                            <button type="submit" id="btn-phase-add" class="btn btn-primary">Agregar fase</button>
+                            <button type="button" id="btn-phase-cancel" class="btn btn-secondary hidden">Cancelar edición</button>
+                        </div>
                     </form>
                 </div>
             </div>

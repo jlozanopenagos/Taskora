@@ -1,4 +1,5 @@
 const MAX_USUARIOS_POR_TAREA = 10;
+const MAX_FASES_POR_TAREA = 25;
 const VALID_TASK_STATES = ['POR HACER', 'EN PROCESO', 'REVISIÓN', 'HECHO'];
 
 function getCurrentDateString() {
@@ -67,6 +68,52 @@ function getCollaboratorTabState(collaborators = [], isOwner = true) {
     };
 }
 
+function validatePhaseForm(values = {}) {
+    const errors = {};
+    const nombre = (values.nombre || '').trim();
+    const estado = (values.estado || '').trim();
+    const rawNumber = values.numeroFase;
+
+    if (rawNumber !== null && rawNumber !== undefined && String(rawNumber).trim() !== '') {
+        const num = Number(rawNumber);
+        if (!Number.isInteger(num) || num < 1 || num > MAX_FASES_POR_TAREA) {
+            errors.numeroFase = `El número de fase debe estar entre 1 y ${MAX_FASES_POR_TAREA}.`;
+        }
+    }
+
+    if (!nombre) {
+        errors.nombre = 'El nombre de la fase es obligatorio.';
+    } else if (nombre.length > 150) {
+        errors.nombre = 'El nombre de la fase no puede superar los 150 caracteres.';
+    }
+
+    if (!estado || !VALID_TASK_STATES.includes(estado)) {
+        errors.estado = 'Debes seleccionar un estado válido.';
+    }
+
+    return {
+        isValid: Object.keys(errors).length === 0,
+        errors
+    };
+}
+
+function getPhaseTabState(phases = []) {
+    const count = Array.isArray(phases) ? phases.length : 0;
+    return {
+        count,
+        max: MAX_FASES_POR_TAREA,
+        isFull: count >= MAX_FASES_POR_TAREA
+    };
+}
+
+function getPhaseProgressSummary(asignados = []) {
+    const list = Array.isArray(asignados) ? asignados : [];
+    const total = list.length;
+    const completed = list.filter((a) => Boolean(a && a.completadoPorUsuario)).length;
+    const label = total === 0 ? 'Sin asignados' : `${completed}/${total} completados`;
+    return { total, completed, label };
+}
+
 function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthorized } = {}) {
     const client = api || (typeof window !== 'undefined' ? window.taskoraApi : null);
     if (typeof document === 'undefined' || !client) {
@@ -120,10 +167,23 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
     const collaboratorAddBtn = document.getElementById('btn-collaborator-add');
     const collaboratorSuggestions = document.getElementById('collaborator-suggestions');
     const phasesList = document.getElementById('modal-phases-list');
+    const phasesQuotaBar = document.getElementById('phases-quota-bar');
     const phaseForm = document.getElementById('modal-phase-form');
+    const phaseFormTitle = document.getElementById('phase-form-title');
+    const phaseAddBtn = document.getElementById('btn-phase-add');
+    const phaseCancelBtn = document.getElementById('btn-phase-cancel');
+    const phaseFields = {
+        numeroFase: 'phase-number',
+        nombre: 'phase-name',
+        descripcion: 'phase-description',
+        fechaDeEntrega: 'phase-due-date',
+        estado: 'phase-status'
+    };
 
     let currentTask = null;
     let currentCollaborators = [];
+    let currentPhases = [];
+    let editingPhaseId = null;
     let activeTab = 'edit';
     let userSearchTimer = null;
 
@@ -151,6 +211,73 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
 
     function clearSubtaskErrors() {
         Object.values(subtaskFields).forEach((id) => setFieldError(id, undefined));
+    }
+
+    function clearPhaseErrors() {
+        Object.values(phaseFields).forEach((id) => setFieldError(id, undefined));
+    }
+
+    function renderPhasesQuota(state) {
+        if (!phasesQuotaBar) return;
+        phasesQuotaBar.replaceChildren();
+
+        const label = document.createElement('span');
+        label.textContent = `Fases de la tarea (máximo ${state.max})`;
+
+        const pill = document.createElement('span');
+        pill.className = state.isFull ? 'quota-pill quota-full' : 'quota-pill';
+        pill.textContent = state.isFull
+            ? `${state.count} / ${state.max} (Límite alcanzado)`
+            : `${state.count} / ${state.max} fases`;
+
+        phasesQuotaBar.append(label, pill);
+    }
+
+    function syncPhaseFormControls(state) {
+        const disabled = state.isFull && editingPhaseId === null;
+        if (phaseAddBtn) {
+            phaseAddBtn.disabled = disabled;
+            if (editingPhaseId === null) {
+                phaseAddBtn.textContent = disabled ? 'Límite de 25 fases alcanzado' : 'Agregar fase';
+            }
+        }
+    }
+
+    function resetPhaseForm() {
+        editingPhaseId = null;
+        if (phaseForm) phaseForm.reset();
+        if (phaseFormTitle) phaseFormTitle.textContent = 'Nueva fase';
+        if (phaseAddBtn) phaseAddBtn.textContent = 'Agregar fase';
+        if (phaseCancelBtn) phaseCancelBtn.classList.add('hidden');
+        clearPhaseErrors();
+        syncPhaseFormControls(getPhaseTabState(currentPhases));
+    }
+
+    function startPhaseEdit(phase) {
+        if (!phase) return;
+        editingPhaseId = phase.id;
+        clearPhaseErrors();
+        showModalAlert('');
+
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val ?? '';
+        };
+        setVal('phase-number', phase.numeroFase);
+        setVal('phase-name', phase.nombre);
+        setVal('phase-description', phase.descripcion || '');
+        setVal('phase-due-date', phase.fechaDeEntrega || '');
+        setVal('phase-status', phase.estado || 'POR HACER');
+
+        if (phaseFormTitle) phaseFormTitle.textContent = `Editando fase #${phase.numeroFase}`;
+        if (phaseAddBtn) {
+            phaseAddBtn.disabled = false;
+            phaseAddBtn.textContent = 'Guardar fase';
+        }
+        if (phaseCancelBtn) phaseCancelBtn.classList.remove('hidden');
+        if (phaseForm && typeof phaseForm.scrollIntoView === 'function') {
+            phaseForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
     }
 
     function handleApiError(error, fieldMap = null) {
@@ -430,9 +557,14 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                 client.getPhases(currentTask.id),
                 client.getCollaborators(currentTask.id)
             ]);
+            currentPhases = Array.isArray(phases) ? phases : [];
             currentCollaborators = Array.isArray(collaborators) ? collaborators : [];
 
-            if (!phases || phases.length === 0) {
+            const phaseState = getPhaseTabState(currentPhases);
+            renderPhasesQuota(phaseState);
+            syncPhaseFormControls(phaseState);
+
+            if (currentPhases.length === 0) {
                 const empty = document.createElement('p');
                 empty.className = 'modal-empty';
                 empty.textContent = 'Esta tarea no tiene fases definidas.';
@@ -440,7 +572,11 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                 return;
             }
 
-            phases.forEach((phase) => {
+            const currentUserId = (typeof window !== 'undefined' && window.currentUser)
+                ? window.currentUser.id
+                : null;
+
+            currentPhases.forEach((phase) => {
                 const card = document.createElement('div');
                 card.className = 'modal-item-card';
 
@@ -451,6 +587,13 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                 const title = document.createElement('div');
                 title.className = 'modal-item-title';
                 title.textContent = `Fase ${phase.numeroFase}: ${phase.nombre}`;
+
+                const progress = getPhaseProgressSummary(phase.asignados);
+                const progressPill = document.createElement('span');
+                progressPill.className = 'phase-progress-pill';
+                progressPill.textContent = progress.label;
+                title.appendChild(progressPill);
+
                 const sub = document.createElement('div');
                 sub.className = 'modal-item-sub';
                 const dueLabel = phase.fechaDeEntrega ? `Entrega: ${phase.fechaDeEntrega}` : 'Sin fecha límite';
@@ -459,6 +602,12 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
 
                 const actions = document.createElement('div');
                 actions.className = 'modal-item-actions';
+
+                const editPhaseBtn = document.createElement('button');
+                editPhaseBtn.type = 'button';
+                editPhaseBtn.className = 'btn btn-secondary btn-xs';
+                editPhaseBtn.textContent = 'Editar';
+                editPhaseBtn.addEventListener('click', () => startPhaseEdit(phase));
 
                 const statusSelect = document.createElement('select');
                 ['POR HACER', 'EN PROCESO', 'REVISIÓN', 'HECHO'].forEach((estadoOpt) => {
@@ -504,7 +653,7 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                     }
                 });
 
-                actions.append(statusSelect, delBtn);
+                actions.append(editPhaseBtn, statusSelect, delBtn);
                 row.append(info, actions);
                 card.appendChild(row);
 
@@ -515,8 +664,9 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                 const assignedIds = new Set();
                 (phase.asignados || []).forEach((assignee) => {
                     assignedIds.add(assignee.usuarioId);
+                    const isSelf = currentUserId !== null && assignee.usuarioId === currentUserId;
                     const chip = document.createElement('label');
-                    chip.className = 'assignee-chip';
+                    chip.className = isSelf ? 'assignee-chip assignee-self' : 'assignee-chip';
 
                     const checkbox = document.createElement('input');
                     checkbox.type = 'checkbox';
@@ -531,6 +681,7 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                                 checkbox.checked
                             );
                             notifySuccess('Avance de fase actualizado.');
+                            await loadPhases();
                         } catch (err) {
                             handleApiError(err);
                             checkbox.checked = !checkbox.checked;
@@ -540,7 +691,7 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                     });
 
                     const nameSpan = document.createElement('span');
-                    nameSpan.textContent = assignee.nombre;
+                    nameSpan.textContent = isSelf ? `${assignee.nombre} (Tú)` : assignee.nombre;
 
                     const removeAssigneeBtn = document.createElement('button');
                     removeAssigneeBtn.type = 'button';
@@ -783,11 +934,24 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
         });
     }
 
+    if (phaseCancelBtn) {
+        phaseCancelBtn.addEventListener('click', resetPhaseForm);
+    }
+
     if (phaseForm) {
+        Object.values(phaseFields).forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', () => setFieldError(id, undefined));
+                el.addEventListener('change', () => setFieldError(id, undefined));
+            }
+        });
+
         phaseForm.addEventListener('submit', async (event) => {
             event.preventDefault();
             if (!currentTask) return;
             showModalAlert('');
+            clearPhaseErrors();
 
             const rawNumber = document.getElementById('phase-number')?.value;
             const payload = {
@@ -798,19 +962,37 @@ function initTaskModal({ api, taskManager, onTaskChanged, onNotify, onUnauthoriz
                 estado: document.getElementById('phase-status')?.value || 'POR HACER'
             };
 
-            const addBtn = document.getElementById('btn-phase-add');
-            if (addBtn) addBtn.disabled = true;
+            const validation = validatePhaseForm(payload);
+            Object.entries(phaseFields).forEach(([key, inputId]) => {
+                setFieldError(inputId, validation.errors[key]);
+            });
+            if (!validation.isValid) return;
+
+            if (editingPhaseId === null && getPhaseTabState(currentPhases).isFull) {
+                showModalAlert(`Una tarea no puede tener más de ${MAX_FASES_POR_TAREA} fases.`);
+                return;
+            }
+
+            if (phaseAddBtn) phaseAddBtn.disabled = true;
 
             try {
-                await client.createPhase(currentTask.id, payload);
-                phaseForm.reset();
-                notifySuccess('Fase agregada.');
+                if (editingPhaseId !== null) {
+                    await client.updatePhase(currentTask.id, editingPhaseId, payload);
+                    notifySuccess('Fase actualizada.');
+                } else {
+                    await client.createPhase(currentTask.id, payload);
+                    notifySuccess('Fase agregada.');
+                }
+                resetPhaseForm();
                 await loadPhases();
                 if (typeof onTaskChanged === 'function') await onTaskChanged();
             } catch (err) {
-                handleApiError(err);
+                if (err && err.status === 409) {
+                    setFieldError('phase-number', err.message);
+                }
+                handleApiError(err, phaseFields);
             } finally {
-                if (addBtn) addBtn.disabled = false;
+                syncPhaseFormControls(getPhaseTabState(currentPhases));
             }
         });
     }
@@ -827,7 +1009,11 @@ if (typeof module !== 'undefined' && module.exports) {
         initTaskModal,
         validateSubtaskForm,
         getCollaboratorTabState,
-        MAX_USUARIOS_POR_TAREA
+        MAX_USUARIOS_POR_TAREA,
+        validatePhaseForm,
+        getPhaseTabState,
+        getPhaseProgressSummary,
+        MAX_FASES_POR_TAREA
     };
 }
 if (typeof window !== 'undefined') {
@@ -835,4 +1021,8 @@ if (typeof window !== 'undefined') {
     window.validateSubtaskForm = validateSubtaskForm;
     window.getCollaboratorTabState = getCollaboratorTabState;
     window.MAX_USUARIOS_POR_TAREA = MAX_USUARIOS_POR_TAREA;
+    window.validatePhaseForm = validatePhaseForm;
+    window.getPhaseTabState = getPhaseTabState;
+    window.getPhaseProgressSummary = getPhaseProgressSummary;
+    window.MAX_FASES_POR_TAREA = MAX_FASES_POR_TAREA;
 }
