@@ -45,6 +45,33 @@ function createCardHeader(title, status) {
     return header;
 }
 
+function createOwnershipRow(task, parentTitleMap = {}) {
+    const row = document.createElement('div');
+    row.className = 'task-card-ownership';
+
+    const ownershipBadge = document.createElement('span');
+    if (task.esPropietario === false) {
+        ownershipBadge.className = 'ownership-badge ownership-shared';
+        ownershipBadge.textContent = `Compartida por ${task.creadorNombre || 'otro usuario'}`;
+    } else {
+        ownershipBadge.className = 'ownership-badge ownership-owner';
+        ownershipBadge.textContent = 'Propia';
+    }
+    row.appendChild(ownershipBadge);
+
+    if (task.tareaPadreId) {
+        const parentName = parentTitleMap && parentTitleMap[task.tareaPadreId];
+        const parentBadge = document.createElement('span');
+        parentBadge.className = 'parent-ref-badge';
+        parentBadge.textContent = parentName
+            ? `Subtarea de: ${parentName}`
+            : `Subtarea #${task.tareaPadreId}`;
+        row.appendChild(parentBadge);
+    }
+
+    return row;
+}
+
 function createCardDetails(assignee, dueDate) {
     const details = document.createElement('div');
     details.className = 'task-card-details';
@@ -60,20 +87,19 @@ function createCardMeta(task) {
     const meta = document.createElement('div');
     meta.className = 'task-card-meta';
 
-    const pills = [
-        `Subtareas: ${task.subtareasCount ?? 0}`,
-        `Equipo: ${task.colaboradoresCount ?? 0}`,
-        `Fases: ${task.fasesCount ?? 0}`
+    const items = [
+        { tab: 'subtasks', label: `Subtareas: ${task.subtareasCount ?? 0}` },
+        { tab: 'collaborators', label: `Equipo: ${task.colaboradoresCount ?? 0}` },
+        { tab: 'phases', label: `Fases: ${task.fasesCount ?? 0}` }
     ];
 
-    if (task.tareaPadreId) {
-        pills.unshift(`Subtarea #${task.tareaPadreId}`);
-    }
-
-    pills.forEach((text) => {
-        const pill = document.createElement('span');
-        pill.className = 'meta-pill';
-        pill.textContent = text;
+    items.forEach((item) => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'meta-pill meta-pill-btn';
+        pill.setAttribute('data-task-id', task.id);
+        pill.setAttribute('data-modal-tab', item.tab);
+        pill.textContent = item.label;
         meta.appendChild(pill);
     });
 
@@ -117,7 +143,7 @@ function createCardActions(taskId, isDone, isOwner = true) {
     return actions;
 }
 
-function createTaskCard(task) {
+function createTaskCard(task, options = {}) {
     const card = document.createElement('article');
     card.className = 'task-card';
     card.setAttribute('data-task-id', task.id);
@@ -126,6 +152,7 @@ function createTaskCard(task) {
     const isOwner = task.esPropietario !== false;
 
     const header = createCardHeader(task.nombre, task.estado);
+    const ownershipRow = createOwnershipRow(task, options.parentTitleMap || {});
 
     const description = document.createElement('p');
     description.className = 'task-card-description';
@@ -135,7 +162,7 @@ function createTaskCard(task) {
     const details = createCardDetails(task.asignadoA, task.fechaDeEntrega);
     const actions = createCardActions(task.id, isDone, isOwner);
 
-    card.append(header, description, meta, details, actions);
+    card.append(header, ownershipRow, description, meta, details, actions);
     return card;
 }
 
@@ -145,6 +172,7 @@ if (typeof module !== 'undefined' && module.exports) {
         getStatusBadgeClass,
         createDetailItem,
         createCardHeader,
+        createOwnershipRow,
         createCardDetails,
         createCardMeta,
         createCardActions
@@ -155,6 +183,7 @@ if (typeof window !== 'undefined') {
     window.getStatusBadgeClass = getStatusBadgeClass;
     window.createDetailItem = createDetailItem;
     window.createCardHeader = createCardHeader;
+    window.createOwnershipRow = createOwnershipRow;
     window.createCardDetails = createCardDetails;
     window.createCardMeta = createCardMeta;
     window.createCardActions = createCardActions;

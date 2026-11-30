@@ -26,11 +26,18 @@ function defaultHttpMessage(status) {
     }
 }
 
+function resolveDefaultApiBaseUrl(win = (typeof window !== 'undefined' ? window : undefined)) {
+    if (win && win.TASKORA_API_URL) {
+        return win.TASKORA_API_URL;
+    }
+    if (win && win.location && win.location.hostname === '127.0.0.1') {
+        return 'http://127.0.0.1:8080/api';
+    }
+    return 'http://localhost:8080/api';
+}
+
 function createApiClient(baseUrl) {
-    const resolvedBaseUrl = baseUrl
-        || (typeof window !== 'undefined' && window.TASKORA_API_URL
-            ? window.TASKORA_API_URL
-            : 'http://localhost:8080/api');
+    const resolvedBaseUrl = baseUrl || resolveDefaultApiBaseUrl();
 
     async function request(path, options = {}) {
         const headers = {
@@ -194,12 +201,14 @@ const taskoraApi = createApiClient();
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         ApiError,
+        resolveDefaultApiBaseUrl,
         createApiClient,
         taskoraApi
     };
 }
 if (typeof window !== 'undefined') {
     window.ApiError = ApiError;
+    window.resolveDefaultApiBaseUrl = resolveDefaultApiBaseUrl;
     window.createApiClient = createApiClient;
     window.taskoraApi = taskoraApi;
 }

@@ -77,4 +77,24 @@ describe('TaskManager REST integration', () => {
         manager.clear();
         assert.equal(manager.getAllTasks().length, 0);
     });
+
+    it('filters visible tasks by ownership scope and subtask visibility and builds parent map', () => {
+        const manager = new TaskManager({});
+        manager.tasks = [
+            { id: 1, nombre: 'Padre propia', esPropietario: true, tareaPadreId: null },
+            { id: 2, nombre: 'Hija propia', esPropietario: true, tareaPadreId: 1 },
+            { id: 3, nombre: 'Compartida conmigo', esPropietario: false, tareaPadreId: null }
+        ];
+
+        assert.equal(manager.getVisibleTasks({ scope: 'all', showSubtasks: true }).length, 3);
+        assert.equal(manager.getVisibleTasks({ scope: 'all', showSubtasks: false }).length, 2);
+        assert.equal(manager.getVisibleTasks({ scope: 'owned', showSubtasks: true }).length, 2);
+        assert.equal(manager.getVisibleTasks({ scope: 'owned', showSubtasks: false }).length, 1);
+        assert.equal(manager.getVisibleTasks({ scope: 'shared', showSubtasks: true }).length, 1);
+        assert.deepEqual(manager.getParentTitleMap(), {
+            1: 'Padre propia',
+            2: 'Hija propia',
+            3: 'Compartida conmigo'
+        });
+    });
 });

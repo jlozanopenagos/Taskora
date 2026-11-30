@@ -1,6 +1,6 @@
 const { describe, it, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { ApiError, createApiClient } = require('../../js/services/api.js');
+const { ApiError, resolveDefaultApiBaseUrl, createApiClient } = require('../../js/services/api.js');
 
 const originalFetch = global.fetch;
 
@@ -115,6 +115,25 @@ describe('api client service', () => {
         await assert.rejects(
             () => api.register({ nombre: 'Julian', email: 'j@taskora.com', password: 'secret' }),
             (err) => err instanceof ApiError && err.status === 409
+        );
+    });
+
+    it('resolves default API base URL dynamically for 127.0.0.1, localhost, and custom override', () => {
+        assert.equal(resolveDefaultApiBaseUrl(undefined), 'http://localhost:8080/api');
+        assert.equal(
+            resolveDefaultApiBaseUrl({ location: { hostname: '127.0.0.1' } }),
+            'http://127.0.0.1:8080/api'
+        );
+        assert.equal(
+            resolveDefaultApiBaseUrl({ location: { hostname: 'localhost' } }),
+            'http://localhost:8080/api'
+        );
+        assert.equal(
+            resolveDefaultApiBaseUrl({
+                TASKORA_API_URL: 'https://api.taskora.app/api',
+                location: { hostname: '127.0.0.1' }
+            }),
+            'https://api.taskora.app/api'
         );
     });
 

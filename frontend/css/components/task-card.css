@@ -45,6 +45,45 @@
     font-size: 0.875rem;
 }
 
+.filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.task-card-ownership {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.ownership-badge,
+.parent-ref-badge {
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+}
+
+.ownership-owner {
+    background-color: #ecfdf5;
+    color: #065f46;
+}
+
+.ownership-shared {
+    background-color: #eef2ff;
+    color: #3730a3;
+}
+
+.parent-ref-badge {
+    background-color: #f1f5f9;
+    color: #475569;
+}
+
 .tasks-count-badge {
     background-color: #e2e8f0;
     color: var(--text-secondary);
@@ -163,6 +202,19 @@
     background-color: #f1f5f9;
     padding: 0.2rem 0.55rem;
     border-radius: 999px;
+}
+
+.meta-pill-btn {
+    border: 1px solid var(--border-color);
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+
+.meta-pill-btn:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+    background-color: #eff6ff;
 }
 
 .task-card-actions {

@@ -121,9 +121,11 @@
                             type="text" 
                             id="task-assignee" 
                             name="asignadoA" 
+                            list="assignee-suggestions"
                             placeholder="Ej. Julian Lozano" 
                             autocomplete="off"
                         />
+                        <datalist id="assignee-suggestions"></datalist>
                         <span class="error-message" id="error-task-assignee"></span>
                     </div>
 
@@ -171,6 +173,15 @@
                         <option value="REVISIÓN">REVISIÓN</option>
                         <option value="HECHO">HECHO</option>
                     </select>
+                    <select id="filter-scope" aria-label="Filtrar por propiedad">
+                        <option value="all">Todas las tareas</option>
+                        <option value="owned">Mis tareas</option>
+                        <option value="shared">Compartidas conmigo</option>
+                    </select>
+                    <label class="filter-toggle">
+                        <input type="checkbox" id="filter-show-subtasks" checked />
+                        Mostrar subtareas
+                    </label>
                     <button type="button" id="btn-clear-filters" class="btn btn-secondary">Limpiar</button>
                 </div>
 
@@ -222,7 +233,7 @@
                         <div class="modal-form-grid">
                             <div class="form-group">
                                 <label for="modal-edit-assignee">Asignado a *</label>
-                                <input type="text" id="modal-edit-assignee" name="asignadoA" autocomplete="off" />
+                                <input type="text" id="modal-edit-assignee" name="asignadoA" list="assignee-suggestions" autocomplete="off" />
                                 <span class="error-message" id="error-modal-edit-assignee"></span>
                             </div>
                             <div class="form-group">

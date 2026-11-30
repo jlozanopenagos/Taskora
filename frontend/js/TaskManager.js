@@ -28,6 +28,31 @@ class TaskManager {
         return this.tasks;
     }
 
+    getVisibleTasks({ scope = 'all', showSubtasks = true } = {}) {
+        return this.tasks.filter((task) => {
+            if (scope === 'owned' && task.esPropietario === false) {
+                return false;
+            }
+            if (scope === 'shared' && task.esPropietario !== false) {
+                return false;
+            }
+            if (showSubtasks === false && task.tareaPadreId) {
+                return false;
+            }
+            return true;
+        });
+    }
+
+    getParentTitleMap() {
+        const map = {};
+        this.tasks.forEach((task) => {
+            if (task && task.id !== undefined && task.id !== null) {
+                map[task.id] = task.nombre;
+            }
+        });
+        return map;
+    }
+
     getTasksWithStatus(status) {
         return this.tasks.filter((task) => task.estado === status);
     }
@@ -64,16 +89,21 @@ class TaskManager {
         return true;
     }
 
-    render(container = (typeof document !== 'undefined' ? document.getElementById('tasks-container') : null)) {
+    render(
+        container = (typeof document !== 'undefined' ? document.getElementById('tasks-container') : null),
+        viewOptions = {}
+    ) {
         if (!container || typeof document === 'undefined') return;
         if (typeof container.replaceChildren === 'function') {
             container.replaceChildren();
         } else {
             container.innerHTML = '';
         }
-        this.tasks.forEach((task) => {
+        const visibleTasks = this.getVisibleTasks(viewOptions);
+        const parentTitleMap = this.getParentTitleMap();
+        visibleTasks.forEach((task) => {
             if (typeof createTaskCard === 'function') {
-                container.appendChild(createTaskCard(task));
+                container.appendChild(createTaskCard(task, { parentTitleMap }));
             }
         });
     }

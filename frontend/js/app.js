@@ -19,7 +19,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filterSearchInput = document.getElementById('filter-search');
     const filterStatusSelect = document.getElementById('filter-status');
+    const filterScopeSelect = document.getElementById('filter-scope');
+    const filterShowSubtasksCheckbox = document.getElementById('filter-show-subtasks');
     const clearFiltersBtn = document.getElementById('btn-clear-filters');
+    const assigneeSuggestions = document.getElementById('assignee-suggestions');
+    const modalEditAssigneeInput = document.getElementById('modal-edit-assignee');
     const boardAlert = document.getElementById('board-alert');
     const boardAlertMessage = document.getElementById('board-alert-message');
     const retryTasksBtn = document.getElementById('btn-retry-tasks');
@@ -28,6 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let authController = null;
     let taskModal = null;
     let searchDebounceTimer = null;
+    let assigneeSearchTimer = null;
 
     function setMinDueDate() {
         if (dueDateInput && typeof getTodayString === 'function') {
@@ -72,9 +77,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function getViewOptions() {
+        return {
+            scope: filterScopeSelect ? filterScopeSelect.value : 'all',
+            showSubtasks: filterShowSubtasksCheckbox ? filterShowSubtasksCheckbox.checked : true
+        };
+    }
+
     function updateTasksView() {
-        const allTasks = taskManager.getAllTasks();
-        const count = allTasks.length;
+        const visibleTasks = taskManager.getVisibleTasks(getViewOptions());
+        const count = visibleTasks.length;
 
         if (tasksCount) {
             tasksCount.textContent = count === 1 ? '1 tarea' : `${count} tareas`;
@@ -87,9 +99,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderTasks() {
         if (typeof taskManager.render === 'function' && tasksContainer) {
-            taskManager.render(tasksContainer);
+            taskManager.render(tasksContainer, getViewOptions());
         }
         updateTasksView();
+    }
+
+    async function loadAssigneeSuggestions(query = '') {
+        if (!assigneeSuggestions || typeof taskoraApi === 'undefined' || !taskoraApi) return;
+        try {
+            const users = await taskoraApi.searchUsers(query);
+            assigneeSuggestions.replaceChildren();
+            (users || []).forEach((user) => {
+                const option = document.createElement('option');
+                option.value = user.nombre;
+                option.label = `${user.nombre} (${user.email})`;
+                assigneeSuggestions.appendChild(option);
+            });
+        } catch (ignored) {
+            // Sugerencias opcionales
+        }
     }
 
     async function refreshTasks() {
@@ -198,6 +226,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (tasksContainer) {
         tasksContainer.addEventListener('click', async (event) => {
+            const pillButton = event.target.closest('.meta-pill-btn');
+            if (pillButton) {
+                const taskElement = pillButton.closest('.task-card') || pillButton.parentElement;
+                if (!taskElement) return;
+                const task = taskManager.getTaskById(taskElement.dataset.taskId);
+                if (task && taskModal) {
+                    taskModal.open(task, pillButton.dataset.modalTab || 'edit');
+                }
+                return;
+            }
+
             const manageButton = event.target.closest('.btn-manage');
             if (manageButton) {
                 const taskElement = manageButton.closest('.task-card') || manageButton.parentElement;
@@ -260,6 +299,14 @@ document.addEventListener('DOMContentLoaded', () => {
         filterStatusSelect.addEventListener('change', refreshTasks);
     }
 
+    if (filterScopeSelect) {
+        filterScopeSelect.addEventListener('change', renderTasks);
+    }
+
+    if (filterShowSubtasksCheckbox) {
+        filterShowSubtasksCheckbox.addEventListener('change', renderTasks);
+    }
+
     if (filterSearchInput) {
         filterSearchInput.addEventListener('input', () => {
             clearTimeout(searchDebounceTimer);
@@ -271,9 +318,22 @@ document.addEventListener('DOMContentLoaded', () => {
         clearFiltersBtn.addEventListener('click', () => {
             if (filterSearchInput) filterSearchInput.value = '';
             if (filterStatusSelect) filterStatusSelect.value = '';
+            if (filterScopeSelect) filterScopeSelect.value = 'all';
+            if (filterShowSubtasksCheckbox) filterShowSubtasksCheckbox.checked = true;
             refreshTasks();
         });
     }
+
+    [assigneeInput, modalEditAssigneeInput].forEach((input) => {
+        if (input) {
+            input.addEventListener('input', () => {
+                clearTimeout(assigneeSearchTimer);
+                assigneeSearchTimer = setTimeout(() => {
+                    loadAssigneeSuggestions(input.value.trim());
+                }, 250);
+            });
+        }
+    });
 
     if (retryTasksBtn) {
         retryTasksBtn.addEventListener('click', refreshTasks);
@@ -286,6 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (typeof window !== 'undefined') {
                     window.currentUser = user;
                 }
+                loadAssigneeSuggestions('');
                 refreshTasks();
             },
             onLoggedOut: () => {
